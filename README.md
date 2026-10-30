@@ -28,6 +28,7 @@ You can:
 - Manually pick Applied CS M.S. or CS B.S. when the degree line is missing
 - See the Computer Science B.S. and Applied CS M.S. pathways, including graduate badges
 - Take the Career survey for Match % rankings, skill-gap labels, and a complete path sketch (override allowed)
+- Browse a Jobs board of public The Muse openings mapped to those four careers (link out to apply)
 - Browse GVSU computing courses, including credits, descriptions, and prerequisites when the public catalog lists them
 
 Transcript upload lists completed, in-progress, and still-needed catalog courses. Student ID and GPA are not saved. Your name is the Google sign-in name.
@@ -58,7 +59,9 @@ See [docs/README.md](docs/README.md) for the readable list. Short version:
 
 ## This is not ready yet
 
-Next-semester course packing (prereqs / credit cap), job-market ingest, and campus SSO.
+Next-semester course packing (prereqs / credit cap), deeper job-skill extraction, and campus SSO.
+
+Refresh the Muse job snapshot anytime with `python -m pipeline.jobs_muse`.
 
 ## Privacy
 

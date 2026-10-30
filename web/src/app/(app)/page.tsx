@@ -138,9 +138,12 @@ export default function OverviewPage() {
           </CardHeader>
           <CardContent>
             {career ? <Badge>{career}</Badge> : null}
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" render={<Link href="/career" />}>
                 Choose career <ArrowRight className="size-4" />
+              </Button>
+              <Button size="sm" variant="outline" render={<Link href="/jobs" />}>
+                Browse jobs
               </Button>
             </div>
           </CardContent>

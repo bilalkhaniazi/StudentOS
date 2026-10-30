@@ -1,0 +1,17 @@
+{
+  "source": "The Muse Public API v2",
+  "sourceUrl": "https://www.themuse.com/api/public/jobs",
+  "attribution": "Job listings from The Muse public API. StudentOS is not a job board - open the source link to apply. Not affiliated with The Muse.",
+  "fetchedAt": "2026-10-30T21:17:01+00:00",
+  "categories": [
+    "Software Engineering",
+    "Data Science"
+  ],
+  "jobCount": 64,
+  "careerCounts": {
+    "backend-engineer": 53,
+    "cloud-engineer": 5,
+    "data-engineer": 2,
+    "ml-engineer": 4
+  }
+}

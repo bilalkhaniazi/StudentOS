@@ -4,6 +4,7 @@ import type {
   CareerSurveyAnswers,
   CatalogCourse,
   CatalogProgram,
+  JobsListResponse,
   Meta,
   ResumeImportResult,
   StudentProfile,
@@ -54,6 +55,14 @@ export const submitCareerSurvey = (
     body: JSON.stringify({ answers, confirmCareerId: confirmCareerId ?? null }),
   });
 export const getCareers = () => api<Career[]>("/api/careers");
+export const getJobs = (params: { career?: string; q?: string; limit?: number } = {}) => {
+  const q = new URLSearchParams();
+  if (params.career) q.set("career", params.career);
+  if (params.q) q.set("q", params.q);
+  if (params.limit) q.set("limit", String(params.limit));
+  const suffix = q.toString() ? `?${q}` : "";
+  return api<JobsListResponse>(`/api/jobs${suffix}`);
+};
 export const getPrograms = () => api<CatalogProgram[]>("/api/programs");
 export const getCourses = (params: Record<string, string | undefined> = {}) => {
   const q = new URLSearchParams();

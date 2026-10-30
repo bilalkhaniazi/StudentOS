@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Circle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -563,6 +563,26 @@ export default function CareerPage() {
                 ))}
               </ul>
             </section>
+          ) : null}
+
+          {selectedId ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Related job openings</CardTitle>
+                <CardDescription>
+                  Public Muse listings mapped to this career path. Apply on The Muse — StudentOS only
+                  shows evidence.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Link
+                  href={`/jobs?career=${encodeURIComponent(selectedId)}`}
+                  className={cn(buttonVariants(), "inline-flex")}
+                >
+                  Browse jobs for this path
+                </Link>
+              </CardContent>
+            </Card>
           ) : null}
 
           {activePath ? (

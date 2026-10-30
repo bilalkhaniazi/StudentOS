@@ -327,3 +327,33 @@ export type Meta = {
   studentCount: number;
   slice: string;
 };
+
+export type JobPosting = {
+  id: string;
+  title: string;
+  company: string;
+  locations: string[];
+  categories: string[];
+  levels: string[];
+  publicationDate?: string | null;
+  sourceUrl: string;
+  snippet: string;
+  careerIds: string[];
+  source?: string;
+};
+
+export type JobsListResponse = {
+  count: number;
+  totalInSnapshot: number;
+  careerCounts: Record<string, number>;
+  career?: string | null;
+  q?: string | null;
+  jobs: JobPosting[];
+  meta: {
+    source?: string;
+    sourceUrl?: string;
+    fetchedAt?: string;
+    attribution?: string;
+    jobCount?: number;
+  };
+};

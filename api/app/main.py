@@ -26,12 +26,13 @@ from api.app.models import (
 )
 from api.app.identity import empty_profile, profile_id_for_email
 from api.app.career_path import build_career_path_payload, enrich_career
+from api.app.jobs import get_job, list_jobs
 from pipeline.ingest import SCHEMA_SQL, fetch_catalog, save_snapshot, write_catalog, clean_frames
 
 app = FastAPI(
     title="StudentOS API",
-    version="0.6.0",
-    description="GVSU CS catalog, transcript/resume intake, and career survey path guidance.",
+    version="0.7.0",
+    description="GVSU CS catalog, career survey path guidance, and The Muse job board snapshot.",
 )
 
 app.add_middleware(
@@ -382,6 +383,24 @@ def list_careers() -> list[dict]:
         props["id"] = row["id"].removeprefix("career:")
         out.append(enrich_career(props))
     return out
+
+
+@app.get("/api/jobs")
+def jobs_list(
+    career: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    limit: int = Query(default=40, ge=1, le=100),
+) -> dict:
+    """Frozen The Muse public jobs snapshot, filtered to StudentOS careers."""
+    return list_jobs(career=career, q=q, limit=limit)
+
+
+@app.get("/api/jobs/{job_id}")
+def jobs_detail(job_id: str) -> dict:
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found in the local Muse snapshot.")
+    return job
 
 
 def _course_from_node(row: dict) -> dict:
