@@ -17,6 +17,7 @@ from api.app.models import (
     BadgeEntry,
     CareerPick,
     CareerSurveySubmit,
+    ChatRequest,
     IdentityEnsure,
     ProfileUpdate,
     ResumeImportResult,
@@ -25,6 +26,13 @@ from api.app.models import (
     CourseEntry,
 )
 from api.app.identity import empty_profile, profile_id_for_email
+from api.app.assistant import (
+    DISCLAIMER as ASSISTANT_DISCLAIMER,
+    active_provider as assistant_provider,
+    build_student_context,
+    generate_chat_reply,
+    starter_prompts,
+)
 from api.app.career_path import build_career_path_payload, enrich_career, score_career
 from api.app.jobs import get_job, list_jobs, refresh_jobs
 from api.app.project_ideas import fetch_project_ideas
@@ -411,6 +419,55 @@ def career_projects(
     except Exception as exc:
         raise HTTPException(status_code=502, detail="GitHub project search is unavailable right now.") from exc
     return {"careerId": career, "page": page, "projects": projects}
+
+
+@app.get("/api/profiles/{profile_id}/chat/starter")
+def chat_starter(profile_id: str, currentPath: str | None = Query(default="/")) -> dict:
+    """Return page-aware starter prompts and active AI backend label."""
+    row = db.fetch_one(
+        "SELECT id, properties FROM nodes WHERE id = %s AND type = 'student'",
+        (f"student:{profile_id}",),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    profile = _node_to_profile(row)
+    catalog, programs = _catalog_and_programs()
+    context = build_student_context(
+        profile,
+        list_careers(),
+        programs,
+        catalog,
+        current_path=currentPath,
+    )
+    provider_id, provider_label = assistant_provider()
+    return {
+        "provider": provider_id,
+        "providerLabel": provider_label,
+        "suggestions": starter_prompts(context),
+        "disclaimer": ASSISTANT_DISCLAIMER,
+    }
+
+
+@app.post("/api/profiles/{profile_id}/chat")
+def chat_message(profile_id: str, body: ChatRequest) -> dict:
+    """Answer a student question using live profile, catalog, career, and job context."""
+    row = db.fetch_one(
+        "SELECT id, properties FROM nodes WHERE id = %s AND type = 'student'",
+        (f"student:{profile_id}",),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    profile = _node_to_profile(row)
+    catalog, programs = _catalog_and_programs()
+    context = build_student_context(
+        profile,
+        list_careers(),
+        programs,
+        catalog,
+        current_path=body.currentPath,
+    )
+    history = [turn.model_dump() for turn in body.history]
+    return generate_chat_reply(body.message, history, context)
 
 
 @app.get("/api/jobs")

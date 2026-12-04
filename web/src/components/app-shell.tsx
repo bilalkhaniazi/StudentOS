@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { useState } from "react";
 import { PUBLIC_APP_ORIGIN } from "@/lib/auth-config";
+import { AssistantDrawer } from "@/components/assistant-drawer";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -139,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p>Not official Grand Valley software. Campus SSO is not used here.</p>
         </div>
       </footer>
+      <AssistantDrawer />
     </div>
   );
 }

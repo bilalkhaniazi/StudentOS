@@ -818,6 +818,7 @@ def build_career_path_payload(
     catalog: list[dict[str, Any]],
     *,
     answers: dict[str, Any] | None = None,
+    include_projects: bool = True,
 ) -> dict[str, Any]:
     summary = evidence_summary(profile)
     gate_ok = summary["transcriptPresent"]
@@ -865,15 +866,16 @@ def build_career_path_payload(
     chosen_score = next((r for r in rankings if r["careerId"] == chosen), rankings[0] if rankings else None)
     if chosen and chosen_score and program_id:
         path = path_sketch(chosen, profile, programs, catalog, chosen_score)
-        gaps = path.get("skillsToDevelop") or []
-        label = chosen_score.get("label") or chosen
-        try:
-            path["projectIdeas"] = fetch_project_ideas(chosen, label, gaps)
-        except Exception:
-            path["projectIdeas"] = []
-            warnings.append(
-                "Project ideas are loaded from GitHub when the request succeeds. None were available just now."
-            )
+        if include_projects:
+            gaps = path.get("skillsToDevelop") or []
+            label = chosen_score.get("label") or chosen
+            try:
+                path["projectIdeas"] = fetch_project_ideas(chosen, label, gaps)
+            except Exception:
+                path["projectIdeas"] = []
+                warnings.append(
+                    "Project ideas are loaded from GitHub when the request succeeds. None were available just now."
+                )
 
     return {
         "ready": True,

@@ -29,6 +29,7 @@ You can:
 - See the Computer Science B.S. and Applied CS M.S. pathways, including graduate badges
 - Take the Career survey for Match % rankings, skill-gap labels, and a complete path sketch (override allowed)
 - Browse a Jobs board of public openings from multiple free job boards (Himalayas, Jobicy, Remotive, RemoteOK, Working Nomads, Arbeitnow) mapped to those four careers (link out to apply)
+- Ask the always-on **StudentOS Assistant** (bottom-right floating chat on every screen) about next-semester courses, Thesis vs. Master's Project timing, career Match %, matching jobs, or what to do when stuck (supports free `GEMINI_API_KEY` or `GROQ_API_KEY` in `.env`, with a built-in grounded fallback)
 - Browse GVSU computing courses, including credits, descriptions, and prerequisites when the public catalog lists them
 
 Transcript upload lists completed, in-progress, and still-needed catalog courses. Student ID and GPA are not saved. Your name is the Google sign-in name.

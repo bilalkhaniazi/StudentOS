@@ -388,3 +388,44 @@ export type JobsListResponse = {
     jobCount?: number;
   };
 };
+
+export type ChatLink = {
+  label: string;
+  href: string;
+  external?: boolean;
+};
+
+export type ChatAction = {
+  id: string;
+  type: "set_career" | "set_program" | string;
+  label: string;
+  payload: Record<string, string>;
+};
+
+export type ChatStarterResponse = {
+  provider: string;
+  providerLabel: string;
+  suggestions: string[];
+  disclaimer: string;
+};
+
+export type ChatResponse = {
+  reply: string;
+  provider: string;
+  providerLabel: string;
+  fallbackNote?: string | null;
+  links: ChatLink[];
+  actions: ChatAction[];
+  suggestions: string[];
+  disclaimer: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  providerLabel?: string;
+  fallbackNote?: string | null;
+  links?: ChatLink[];
+  actions?: ChatAction[];
+};

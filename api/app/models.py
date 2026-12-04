@@ -185,6 +185,17 @@ class CareerSurveySubmit(BaseModel):
     confirmCareerId: str | None = None
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    currentPath: str | None = None
+    history: list[ChatTurn] = Field(default_factory=list)
+
+
 class TranscriptImportResult(BaseModel):
     accepted: bool
     filename: str | None = None

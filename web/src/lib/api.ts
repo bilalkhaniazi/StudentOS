@@ -5,6 +5,8 @@ import type {
   CareerSurveyAnswers,
   CatalogCourse,
   CatalogProgram,
+  ChatResponse,
+  ChatStarterResponse,
   JobsListResponse,
   Meta,
   ResumeImportResult,
@@ -72,6 +74,17 @@ export const getJobs = (params: { career?: string; source?: string; q?: string; 
 export const refreshJobs = () =>
   api<{ refreshed: boolean; jobCount: number; message?: string }>("/api/jobs/refresh", {
     method: "POST",
+  });
+export const getChatStarter = (currentPath: string) =>
+  api<ChatStarterResponse>(`/api/me/chat?currentPath=${encodeURIComponent(currentPath)}`);
+export const sendChatMessage = (body: {
+  message: string;
+  currentPath: string;
+  history: { role: "user" | "assistant"; content: string }[];
+}) =>
+  api<ChatResponse>("/api/me/chat", {
+    method: "POST",
+    body: JSON.stringify(body),
   });
 export const getPrograms = () => api<CatalogProgram[]>("/api/programs");
 export const getCourses = (params: Record<string, string | undefined> = {}) => {
