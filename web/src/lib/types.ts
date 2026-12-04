@@ -359,17 +359,29 @@ export type JobPosting = {
   snippet: string;
   careerIds: string[];
   source?: string;
+  sourceLabel?: string;
+};
+
+export type JobBoardSource = {
+  id: string;
+  label: string;
+  count: number;
 };
 
 export type JobsListResponse = {
   count: number;
+  totalMatched?: number;
   totalInSnapshot: number;
   careerCounts: Record<string, number>;
+  sourceCounts?: Record<string, number>;
+  sources?: JobBoardSource[];
   career?: string | null;
+  source?: string | null;
   q?: string | null;
   jobs: JobPosting[];
   meta: {
     source?: string;
+    sources?: JobBoardSource[];
     sourceUrl?: string;
     fetchedAt?: string;
     attribution?: string;

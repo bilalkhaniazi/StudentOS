@@ -1,17 +1,102 @@
 {
-  "source": "The Muse Public API v2",
-  "sourceUrl": "https://www.themuse.com/api/public/jobs",
-  "attribution": "Job listings from The Muse public API. StudentOS is not a job board - open the source link to apply. Not affiliated with The Muse.",
-  "fetchedAt": "2026-10-30T21:17:01+00:00",
-  "categories": [
-    "Software Engineering",
-    "Data Science"
+  "source": "Himalayas, Jobicy, Remotive, RemoteOK, Working Nomads, Arbeitnow",
+  "sources": [
+    {
+      "id": "himalayas",
+      "label": "Himalayas",
+      "count": 211,
+      "ok": true
+    },
+    {
+      "id": "jobicy",
+      "label": "Jobicy",
+      "count": 43,
+      "ok": true
+    },
+    {
+      "id": "remotive",
+      "label": "Remotive",
+      "count": 4,
+      "ok": true
+    },
+    {
+      "id": "remoteok",
+      "label": "RemoteOK",
+      "count": 7,
+      "ok": true
+    },
+    {
+      "id": "workingnomads",
+      "label": "Working Nomads",
+      "count": 11,
+      "ok": true
+    },
+    {
+      "id": "arbeitnow",
+      "label": "Arbeitnow",
+      "count": 91,
+      "ok": true
+    }
   ],
-  "jobCount": 64,
+  "attribution": "Public openings from free job board APIs (Himalayas, Jobicy, Remotive, RemoteOK, Working Nomads, Arbeitnow). StudentOS is not a job board - open a listing on its original board to apply.",
+  "fetchedAt": "2026-12-04T21:42:13+00:00",
+  "jobCount": 367,
   "careerCounts": {
-    "backend-engineer": 53,
-    "cloud-engineer": 5,
-    "data-engineer": 2,
-    "ml-engineer": 4
+    "cloud-engineer": 79,
+    "ml-engineer": 134,
+    "backend-engineer": 111,
+    "data-engineer": 43
+  },
+  "sourceCounts": {
+    "himalayas": 211,
+    "arbeitnow": 91,
+    "jobicy": 43,
+    "remoteok": 7,
+    "remotive": 4,
+    "workingnomads": 11
+  },
+  "boardStatus": {
+    "himalayas": {
+      "label": "Himalayas",
+      "ok": true,
+      "fetched": 224,
+      "kept": 211
+    },
+    "jobicy": {
+      "label": "Jobicy",
+      "ok": true,
+      "fetched": 74,
+      "kept": 43
+    },
+    "remotive": {
+      "label": "Remotive",
+      "ok": true,
+      "fetched": 30,
+      "kept": 4
+    },
+    "remoteok": {
+      "label": "RemoteOK",
+      "ok": true,
+      "fetched": 7,
+      "kept": 7
+    },
+    "workingnomads": {
+      "label": "Working Nomads",
+      "ok": true,
+      "fetched": 14,
+      "kept": 11
+    },
+    "arbeitnow": {
+      "label": "Arbeitnow",
+      "ok": true,
+      "fetched": 94,
+      "kept": 91
+    },
+    "themuse": {
+      "label": "The Muse",
+      "ok": false,
+      "error": "HTTP Error 404: Not Found",
+      "kept": 0
+    }
   }
 }

@@ -26,13 +26,14 @@ from api.app.models import (
 )
 from api.app.identity import empty_profile, profile_id_for_email
 from api.app.career_path import build_career_path_payload, enrich_career, score_career
+from api.app.jobs import get_job, list_jobs, refresh_jobs
 from api.app.project_ideas import fetch_project_ideas
 from pipeline.ingest import SCHEMA_SQL, fetch_catalog, save_snapshot, write_catalog, clean_frames
 
 app = FastAPI(
     title="StudentOS API",
-    version="0.7.0",
-    description="GVSU CS catalog, career survey path guidance, and The Muse job board snapshot.",
+    version="0.8.0",
+    description="GVSU CS catalog, career survey path guidance, and multi-board public job openings.",
 )
 
 app.add_middleware(
@@ -415,18 +416,25 @@ def career_projects(
 @app.get("/api/jobs")
 def jobs_list(
     career: str | None = Query(default=None),
+    source: str | None = Query(default=None),
     q: str | None = Query(default=None),
-    limit: int = Query(default=40, ge=1, le=100),
+    limit: int = Query(default=60, ge=1, le=200),
 ) -> dict:
-    """Frozen The Muse public jobs snapshot, filtered to StudentOS careers."""
-    return list_jobs(career=career, q=q, limit=limit)
+    """Public openings aggregated across free job board APIs, filtered to StudentOS careers."""
+    return list_jobs(career=career, source=source, q=q, limit=limit)
+
+
+@app.post("/api/jobs/refresh")
+def jobs_refresh() -> dict:
+    """Pull fresh public openings from the configured free job board APIs."""
+    return refresh_jobs()
 
 
 @app.get("/api/jobs/{job_id}")
 def jobs_detail(job_id: str) -> dict:
     job = get_job(job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="Job not found in the local Muse snapshot.")
+        raise HTTPException(status_code=404, detail="Job not found in the local job snapshot.")
     return job
 
 

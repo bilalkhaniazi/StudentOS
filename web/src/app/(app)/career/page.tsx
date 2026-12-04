@@ -602,8 +602,8 @@ export default function CareerPage() {
               <CardHeader>
                 <CardTitle>Related job openings</CardTitle>
                 <CardDescription>
-                  Public Muse listings mapped to this career path. Apply on The Muse — StudentOS only
-                  shows evidence.
+                  Public listings from multiple free job boards mapped to this career path. Open a
+                  listing on its original board to apply.
                 </CardDescription>
               </CardHeader>
               <CardContent>
