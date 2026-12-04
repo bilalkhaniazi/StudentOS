@@ -25,8 +25,8 @@ from api.app.models import (
     CourseEntry,
 )
 from api.app.identity import empty_profile, profile_id_for_email
-from api.app.career_path import build_career_path_payload, enrich_career
-from api.app.jobs import get_job, list_jobs
+from api.app.career_path import build_career_path_payload, enrich_career, score_career
+from api.app.project_ideas import fetch_project_ideas
 from pipeline.ingest import SCHEMA_SQL, fetch_catalog, save_snapshot, write_catalog, clean_frames
 
 app = FastAPI(
@@ -383,6 +383,33 @@ def list_careers() -> list[dict]:
         props["id"] = row["id"].removeprefix("career:")
         out.append(enrich_career(props))
     return out
+
+
+@app.get("/api/profiles/{profile_id}/career-projects")
+def career_projects(
+    profile_id: str,
+    career: str = Query(...),
+    page: int = Query(default=0, ge=0, le=20),
+) -> dict:
+    """Two GitHub project briefs for one career. page skips to the next pair."""
+    row = db.fetch_one(
+        "SELECT id, properties FROM nodes WHERE id = %s AND type = 'student'",
+        (f"student:{profile_id}",),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Profile not found.")
+    if career not in {"data-engineer", "cloud-engineer", "backend-engineer", "ml-engineer"}:
+        raise HTTPException(status_code=400, detail="Unknown career.")
+    profile = _node_to_profile(row)
+    catalog, _programs = _catalog_and_programs()
+    scored = score_career(career, profile, catalog)
+    careers = {item["id"]: item for item in list_careers()}
+    label = (careers.get(career) or {}).get("label") or career
+    try:
+        projects = fetch_project_ideas(career, label, scored.get("skills") or [], page=page)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="GitHub project search is unavailable right now.") from exc
+    return {"careerId": career, "page": page, "projects": projects}
 
 
 @app.get("/api/jobs")

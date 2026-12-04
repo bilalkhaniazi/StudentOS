@@ -1,40 +1,54 @@
 """Live project ideas for a career, from GitHub's public search.
 
 Not a fixed list. Each brief is built from a repository returned at request time.
+Refresh walks forward through the search so the next pair is new.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import time
 import urllib.parse
 import urllib.request
 from typing import Any
 
 USER_AGENT = "StudentOS-project-ideas/0.1 (academic prototype; GitHub public search)"
 SEARCH = "https://api.github.com/search/repositories"
+PAGE_SIZE = 2
 
 CAREER_QUERY = {
     "data-engineer": "data engineering pipeline",
     "cloud-engineer": "cloud infrastructure kubernetes",
     "backend-engineer": "backend rest api",
-    "ml-engineer": "machine learning project",
+    "ml-engineer": "machine learning application",
 }
 
-_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
-_CACHE_SECONDS = 60 * 60
+_SKIP = re.compile(
+    r"\b(awesome|roadmap|bootcamp|cheatsheet|cheat-sheet|interview|curated list|list of)\b",
+    re.I,
+)
+_POOL: dict[str, list[dict[str, Any]]] = {}
 
 
-def _skill_token(skills: list[dict[str, Any]]) -> str:
-    for skill in skills:
-        if skill.get("gap") not in {"missing", "weak"}:
-            continue
-        label = re.sub(r"[^a-z0-9 +#.-]+", " ", (skill.get("label") or "").lower())
-        label = re.sub(r"\s+", " ", label).strip()
-        if label:
-            return label.split("/")[0].strip()[:40]
-    return ""
+def clean_text(value: str | None) -> str:
+    text = value or ""
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"[|·•●▪▶►]+", " ", text)
+    text = re.sub(r"[^\w\s,.'’:+#/-]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip(" -,:")
+    return text[:280]
+
+
+def _usable(repo: dict[str, Any]) -> bool:
+    name = f"{repo.get('full_name') or ''} {repo.get('name') or ''}"
+    description = repo.get("description") or ""
+    if _SKIP.search(name) or _SKIP.search(description):
+        return False
+    cleaned = clean_text(description)
+    return len(cleaned) >= 40
 
 
 def ideas_from_repos(
@@ -42,84 +56,97 @@ def ideas_from_repos(
     *,
     career_label: str,
     gap_labels: list[str],
+    limit: int = PAGE_SIZE,
 ) -> list[dict[str, Any]]:
-    gaps = ", ".join(gap_labels[:3]) if gap_labels else career_label
+    gaps = ", ".join(gap_labels[:2]) if gap_labels else career_label
     out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for repo in repos:
-        name = (repo.get("name") or "").replace("-", " ").replace("_", " ").strip()
-        if not name:
+        if not _usable(repo):
             continue
-        description = re.sub(r"\s+", " ", (repo.get("description") or "")).strip()
-        topics = [t for t in (repo.get("topics") or []) if isinstance(t, str)]
-        topic_bit = ", ".join(topics[:4])
-        if description:
-            looks_like = (
-                f"Build your own small version of “{name}”: {description} "
-                "Ship a public repo with a README, a short demo, and sample data you can explain in an interview."
-            )
-        else:
-            looks_like = (
-                f"Build a small original project in the same vein as “{name}”"
-                + (f" ({topic_bit})" if topic_bit else "")
-                + ". A README, a runnable demo, and one diagram are enough to show the work."
-            )
+        full_name = repo.get("full_name") or repo.get("name") or ""
+        if not full_name or full_name in seen:
+            continue
+        seen.add(full_name)
+        title = clean_text((repo.get("name") or "").replace("-", " ").replace("_", " "))
+        description = clean_text(repo.get("description"))
         out.append(
             {
-                "title": name[:80],
-                "looksLike": looks_like,
-                "resume": (
-                    f"On a resume this is one project line for {career_label}: "
-                    f"it gives you something concrete to say about {gaps}, "
-                    "instead of only listing the tool names."
+                "title": title[:80] or full_name,
+                "looksLike": (
+                    f"Build your own small version of {title}: {description} "
+                    "Keep it to a public repo with a README and a short demo you can explain."
                 ),
-                "sourceName": repo.get("full_name") or name,
+                "resume": (
+                    f"On a resume this is one {career_label} project line. "
+                    f"It gives you a concrete example of {gaps}, instead of only listing tool names."
+                ),
+                "sourceName": full_name,
                 "sourceUrl": repo.get("html_url"),
-                "stars": repo.get("stargazers_count"),
-                "attribution": "Idea shaped from a public GitHub repository. Build your own work; don't copy the repo.",
             }
         )
-        if len(out) >= 3:
+        if len(out) >= limit:
             break
     return out
+
+
+def _search_page(query: str, page: int) -> list[dict[str, Any]]:
+    qs = urllib.parse.urlencode(
+        {
+            "q": f"{query} NOT awesome NOT roadmap NOT bootcamp in:description stars:>=20",
+            "sort": "stars",
+            "order": "desc",
+            "per_page": 10,
+            "page": page,
+        }
+    )
+    req = urllib.request.Request(
+        f"{SEARCH}?{qs}",
+        headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    items = payload.get("items")
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
 
 
 def fetch_project_ideas(
     career_id: str,
     career_label: str,
     skills: list[dict[str, Any]] | None = None,
+    page: int = 0,
 ) -> list[dict[str, Any]]:
+    """Return two project briefs for this career. `page` skips ahead to a new pair."""
     skills = skills or []
-    token = _skill_token(skills)
-    cache_key = f"{career_id}|{token}"
-    cached = _CACHE.get(cache_key)
-    now = time.time()
-    if cached and now - cached[0] < _CACHE_SECONDS:
-        return cached[1]
-
-    base = CAREER_QUERY.get(career_id, career_label)
-    q = f"{base} {token}".strip()
-    qs = urllib.parse.urlencode(
-        {
-            "q": f"{q} in:name,description,topics stars:>=30",
-            "sort": "stars",
-            "order": "desc",
-            "per_page": 5,
-        }
-    )
-    req = urllib.request.Request(
-        f"{SEARCH}?{qs}",
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/vnd.github+json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
     gaps = [s.get("label") for s in skills if s.get("gap") in {"missing", "weak"} and s.get("label")]
-    ideas = ideas_from_repos(
-        payload.get("items") or [],
-        career_label=career_label or career_id,
-        gap_labels=gaps,
-    )
-    _CACHE[cache_key] = (now, ideas)
-    return ideas
+    query = CAREER_QUERY.get(career_id, career_label or career_id)
+    pool = _POOL.setdefault(career_id, [])
+    seen = {idea.get("sourceName") for idea in pool}
+    github_page = 1 + (len(pool) // 8)
+    need = max(PAGE_SIZE, (max(page, 0) + 1) * PAGE_SIZE)
+    while len(pool) < need and github_page <= 5:
+        batch = ideas_from_repos(
+            _search_page(query, github_page),
+            career_label=career_label or career_id,
+            gap_labels=gaps,
+            limit=10,
+        )
+        added = 0
+        for idea in batch:
+            if idea.get("sourceName") in seen:
+                continue
+            seen.add(idea.get("sourceName"))
+            pool.append(idea)
+            added += 1
+        github_page += 1
+        if added == 0:
+            break
+    start = max(page, 0) * PAGE_SIZE
+    chunk = pool[start : start + PAGE_SIZE]
+    if len(chunk) < PAGE_SIZE and pool:
+        # Stay on the last full pair instead of returning a single leftover.
+        last = max(0, (len(pool) // PAGE_SIZE) - 1) * PAGE_SIZE
+        chunk = pool[last : last + PAGE_SIZE]
+    return chunk

@@ -1,6 +1,7 @@
 import type {
   Career,
   CareerPathPayload,
+  CareerProjectIdea,
   CareerSurveyAnswers,
   CatalogCourse,
   CatalogProgram,
@@ -46,6 +47,10 @@ export const setMyCareer = (targetCareer: string) =>
     body: JSON.stringify({ targetCareer }),
   });
 export const getCareerPath = () => api<CareerPathPayload>("/api/me/career-path");
+export const getCareerProjects = (career: string, page = 0) =>
+  api<{ careerId: string; page: number; projects: CareerProjectIdea[] }>(
+    `/api/me/career-projects?career=${encodeURIComponent(career)}&page=${page}`
+  );
 export const submitCareerSurvey = (
   answers: CareerSurveyAnswers,
   confirmCareerId?: string | null

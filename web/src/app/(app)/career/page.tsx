@@ -14,12 +14,14 @@ import { EmptyState, ErrorState } from "@/components/empty-state";
 import {
   courseHref,
   getCareerPath,
+  getCareerProjects,
   getMe,
   setMyCareer,
   submitCareerSurvey,
 } from "@/lib/api";
 import type {
   CareerPathPayload,
+  CareerProjectIdea,
   CareerRanking,
   CareerSurveyAnswers,
   StudentProfile,
@@ -171,6 +173,10 @@ export default function CareerPage() {
   const [submitting, setSubmitting] = useState(false);
   const [savingCareer, setSavingCareer] = useState<string | null>(null);
   const [showSurvey, setShowSurvey] = useState(false);
+  const [projectPage, setProjectPage] = useState(0);
+  const [projectCareer, setProjectCareer] = useState<string | null>(null);
+  const [projectCards, setProjectCards] = useState<CareerProjectIdea[] | null>(null);
+  const [refreshingProjects, setRefreshingProjects] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -218,6 +224,9 @@ export default function CareerPage() {
 
   async function chooseCareer(careerId: string) {
     setSavingCareer(careerId);
+    setProjectCareer(careerId);
+    setProjectCards([]);
+    setProjectPage(0);
     try {
       if (path?.survey?.answers) {
         const next = await submitCareerSurvey(
@@ -229,12 +238,35 @@ export default function CareerPage() {
         await setMyCareer(careerId);
         setPath(await getCareerPath());
       }
+      setProjectCards(null);
       setProfile(await getMe());
       toast.success("Target career updated");
     } catch (err) {
+      setProjectCards(null);
       toast.error(err instanceof Error ? err.message : "Could not save career");
     } finally {
       setSavingCareer(null);
+    }
+  }
+
+  async function refreshProjects(careerId: string) {
+    const nextPage = projectPage + 1;
+    setRefreshingProjects(true);
+    setProjectCareer(careerId);
+    try {
+      const result = await getCareerProjects(careerId, nextPage);
+      const cards = (result.projects || []).filter(
+        (idea) => idea && idea.title && idea.looksLike && idea.resume
+      );
+      if (cards.length < 2) {
+        toast.message("No further project pair came back. Try refresh again in a moment.");
+      }
+      setProjectCards(cards);
+      setProjectPage(nextPage);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not refresh projects");
+    } finally {
+      setRefreshingProjects(false);
     }
   }
 
@@ -682,19 +714,56 @@ export default function CareerPage() {
                 </Card>
               ) : null}
 
-              <Card>
+              <Card key={selectedId || "projects"}>
                 <CardHeader>
-                  <CardTitle>Projects for this career</CardTitle>
-                  <CardDescription>
-                    Live ideas from public GitHub repositories that match this path and the skills
-                    you still need. Build your own version. Each card says what the project should
-                    look like and how it reads on a resume.
-                  </CardDescription>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <CardTitle>Projects for this career</CardTitle>
+                      <CardDescription>
+                        Two live GitHub ideas for this path. Build your own version. Refresh pulls a
+                        different pair.
+                      </CardDescription>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!selectedId || refreshingProjects || savingCareer !== null}
+                      onClick={() => selectedId && refreshProjects(selectedId)}
+                    >
+                      {refreshingProjects ? "Refreshing…" : "Refresh projects"}
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {activePath.projectIdeas?.length ? (
-                    activePath.projectIdeas.map((idea) => (
-                      <div key={idea.sourceUrl || idea.title} className="rounded-lg border p-3">
+                  {(() => {
+                    const fromRefresh =
+                      projectCareer === selectedId && projectCards ? projectCards : null;
+                    const fromPath =
+                      activePath.careerId === selectedId ? activePath.projectIdeas || [] : [];
+                    const ideas = (fromRefresh ?? fromPath).filter(
+                      (idea) => idea?.title && idea.looksLike && idea.resume
+                    );
+                    if (savingCareer || refreshingProjects) {
+                      return (
+                        <p className="text-sm text-muted-foreground">
+                          Loading project ideas for this path…
+                        </p>
+                      );
+                    }
+                    if (!ideas.length) {
+                      return (
+                        <p className="text-sm text-muted-foreground">
+                          No project pair is ready for this path yet. Use Refresh projects to ask
+                          GitHub again.
+                        </p>
+                      );
+                    }
+                    return ideas.slice(0, 2).map((idea) => (
+                      <div
+                        key={`${selectedId}-${idea.sourceUrl || idea.title}`}
+                        className="rounded-lg border p-3"
+                      >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <p className="font-medium">{idea.title}</p>
                           {idea.sourceUrl ? (
@@ -704,23 +773,15 @@ export default function CareerPage() {
                               rel="noreferrer"
                               className="text-sm underline underline-offset-2"
                             >
-                              {idea.sourceName || "Source"}
+                              View on GitHub
                             </a>
                           ) : null}
                         </div>
                         <p className="mt-2 text-sm leading-relaxed">{idea.looksLike}</p>
                         <p className="mt-2 text-sm text-muted-foreground">{idea.resume}</p>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No live project ideas came back from GitHub for this career just now. Reload
-                      the page to try the search again.
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    Ideas are pulled when you open Career, not stored as a fixed project list.
-                  </p>
+                    ));
+                  })()}
                 </CardContent>
               </Card>
             </section>
