@@ -650,13 +650,14 @@ export default function CareerPage() {
                     <CardTitle>Suggested courses for this lean</CardTitle>
                     <CardDescription>
                       Courses still open on your degree that also advance this career.
+                      {activePath.pace?.paceLabel ? ` ${activePath.pace.paceLabel}` : ""}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ul className="divide-y overflow-hidden rounded-lg border">
                       {activePath.suggestedCourses.map((row) => (
                         <li
-                          key={row.code}
+                          key={`${row.code}-${row.why}`}
                           className="flex flex-col gap-1 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div>
@@ -680,6 +681,48 @@ export default function CareerPage() {
                   </CardContent>
                 </Card>
               ) : null}
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Projects for this career</CardTitle>
+                  <CardDescription>
+                    Live ideas from public GitHub repositories that match this path and the skills
+                    you still need. Build your own version. Each card says what the project should
+                    look like and how it reads on a resume.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {activePath.projectIdeas?.length ? (
+                    activePath.projectIdeas.map((idea) => (
+                      <div key={idea.sourceUrl || idea.title} className="rounded-lg border p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <p className="font-medium">{idea.title}</p>
+                          {idea.sourceUrl ? (
+                            <a
+                              href={idea.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-sm underline underline-offset-2"
+                            >
+                              {idea.sourceName || "Source"}
+                            </a>
+                          ) : null}
+                        </div>
+                        <p className="mt-2 text-sm leading-relaxed">{idea.looksLike}</p>
+                        <p className="mt-2 text-sm text-muted-foreground">{idea.resume}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No live project ideas came back from GitHub for this career just now. Reload
+                      the page to try the search again.
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Ideas are pulled when you open Career, not stored as a fixed project list.
+                  </p>
+                </CardContent>
+              </Card>
             </section>
           ) : null}
 

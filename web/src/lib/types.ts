@@ -168,12 +168,31 @@ export type CareerPathBucket = {
   options?: { id?: string; name?: string; code?: string; title?: string }[];
 };
 
+export type CareerProjectIdea = {
+  title: string;
+  looksLike: string;
+  resume: string;
+  sourceName?: string;
+  sourceUrl?: string | null;
+  stars?: number | null;
+  attribution?: string;
+};
+
 export type CareerPathSketch = {
   programId: string;
   careerId: string;
   buckets: CareerPathBucket[];
   skillsToDevelop: CareerSkillGap[];
   suggestedCourses: { code: string; title: string; credits?: number | null; why: string }[];
+  capstone?: { choice: string; detail: string };
+  pace?: {
+    preferredSemesters: number;
+    completedSemesters: number;
+    remainingSemesters: number;
+    creditsPerTerm: number;
+    paceLabel: string;
+  };
+  projectIdeas?: CareerProjectIdea[];
   note?: string;
 };
 

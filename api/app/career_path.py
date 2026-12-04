@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from api.app.project_ideas import fetch_project_ideas
+
 GAP_SCORE = {"strong": 1.0, "moderate": 0.65, "weak": 0.35, "missing": 0.0}
 DEMAND_WEIGHT = {"core": 3, "common": 2, "emerging": 1}
 CLOSE_RACE_POINTS = 10.0
@@ -459,6 +461,156 @@ def program_course_codes(program: dict[str, Any] | None) -> set[str]:
     return codes
 
 
+_TERM_RE = re.compile(r"\b(fall|winter|spring|summer)\b\D*(\d{4})", re.I)
+MS_SEMESTERS = 4
+BS_SEMESTERS = 8
+MS_CREDITS_PER_TERM = 9
+BS_CREDITS_PER_TERM = 15
+
+
+def _regular_term_keys(profile: dict[str, Any], statuses: set[str]) -> list[tuple[int, str]]:
+    keys: list[tuple[int, str]] = []
+    seen: set[tuple[int, str]] = set()
+    for course in profile.get("courses") or []:
+        if course.get("status") not in statuses:
+            continue
+        match = _TERM_RE.search(course.get("term") or "")
+        if not match:
+            continue
+        season = match.group(1).lower()
+        if season not in {"fall", "winter"}:
+            continue
+        key = (int(match.group(2)), season)
+        if key in seen:
+            continue
+        seen.add(key)
+        keys.append(key)
+    return keys
+
+
+def degree_pace(profile: dict[str, Any], program_id: str) -> dict[str, Any]:
+    """GVSU pace: Applied CS M.S. in four semesters (two years), CS B.S. in eight (four years)."""
+    preferred = MS_SEMESTERS if program_id == "applied-cs-ms" else BS_SEMESTERS
+    per_term = MS_CREDITS_PER_TERM if program_id == "applied-cs-ms" else BS_CREDITS_PER_TERM
+    completed = _regular_term_keys(profile, {"completed"})
+    in_progress = [key for key in _regular_term_keys(profile, {"in_progress"}) if key not in set(completed)]
+    completed_n = len(completed)
+    remaining = preferred - completed_n
+    if remaining < 1:
+        remaining = 1
+    return {
+        "preferredSemesters": preferred,
+        "completedSemesters": completed_n,
+        "inProgressSemesters": len(in_progress),
+        "remainingSemesters": remaining,
+        "creditsPerTerm": per_term,
+        "remainingCredits": profile.get("remainingCredits"),
+        "paceLabel": (
+            "Applied CS M.S. stays on a two-year plan (four semesters)."
+            if program_id == "applied-cs-ms"
+            else "Computer Science B.S. stays on a four-year plan (eight semesters)."
+        ),
+    }
+
+
+def _thesis_count(profile: dict[str, Any]) -> int:
+    return sum(
+        1
+        for course in profile.get("courses") or []
+        if course.get("code") == "CIS 695" and course.get("status") == "completed"
+    )
+
+
+def capstone_plan(profile: dict[str, Any], program_id: str, pace: dict[str, Any]) -> dict[str, Any]:
+    """Pick the capstone that still finishes inside the preferred length."""
+    taken = {
+        course.get("code")
+        for course in profile.get("courses") or []
+        if course.get("status") in {"completed", "in_progress"} and course.get("code")
+    }
+    credits_left = pace.get("remainingCredits")
+    completed_n = pace["completedSemesters"]
+
+    if program_id == "applied-cs-ms":
+        thesis_done = _thesis_count(profile)
+        if "CIS 693" in taken or thesis_done >= 2:
+            return {
+                "choice": "done",
+                "courses": [],
+                "detail": "Capstone is already on your record.",
+            }
+        if thesis_done == 1:
+            return {
+                "choice": "thesis",
+                "courses": [("CIS 695", "Second thesis semester. This finishes the two-year plan.")],
+                "detail": "You already started CIS 695. Take it once more next semester. That is still two years, not an extra term.",
+            }
+        credits_block_thesis = credits_left is not None and float(credits_left) < 6
+        if completed_n >= 3 or credits_block_thesis:
+            why = (
+                "One semester left in the two-year plan. A thesis is two semesters (CIS 695 twice) and would push the degree to two and a half years."
+                if completed_n >= 3
+                else "Fewer than 6 credits are left, which is not enough for a two-semester thesis."
+            )
+            return {
+                "choice": "project",
+                "courses": [("CIS 693", "Master's project. One semester, so you still finish in two years.")],
+                "detail": why + " Take CIS 693 Master's Project.",
+            }
+        if completed_n == 2:
+            return {
+                "choice": "thesis",
+                "courses": [
+                    (
+                        "CIS 695",
+                        "Thesis, first enrollment. Take it again in the fourth semester. Both fit the two-year plan.",
+                    )
+                ],
+                "detail": "You are starting semester 3, with semester 4 still ahead. CIS 695 is 3 credits each of those two semesters.",
+            }
+        return {
+            "choice": "later",
+            "courses": [],
+            "detail": (
+                "Keep the master's on four semesters. Start a thesis (CIS 695, twice) when you begin semester 3. "
+                "If semester 3 is already finished, take the one-semester master's project (CIS 693) instead."
+            ),
+        }
+
+    if "CIS 467" in taken:
+        return {
+            "choice": "done",
+            "courses": [],
+            "detail": "CIS 467 Computer Science Project is already on your record.",
+        }
+    if completed_n >= 6:
+        return {
+            "choice": "project",
+            "courses": [("CIS 467", "Senior capstone. Fits the last year of the four-year plan.")],
+            "detail": "You are in the senior year of an eight-semester plan. Take CIS 467 now rather than adding a fifth year.",
+        }
+    return {
+        "choice": "later",
+        "courses": [],
+        "detail": "CIS 467 is the senior capstone. The plan keeps the B.S. inside four years (eight semesters), not a fifth year.",
+    }
+
+
+def trim_to_pace(rows: list[dict[str, Any]], pace: dict[str, Any]) -> list[dict[str, Any]]:
+    budget = pace["remainingSemesters"] * pace["creditsPerTerm"]
+    kept: list[dict[str, Any]] = []
+    used = 0.0
+    for row in rows:
+        credits = float(row.get("credits") or 3)
+        if kept and used + credits > budget:
+            break
+        kept.append(row)
+        used += credits
+        if len(kept) >= 6:
+            break
+    return kept
+
+
 def course_on_program(
     code: str,
     program_id: str,
@@ -494,9 +646,12 @@ def path_sketch(
     }
     catalog_by_code = _course_index(catalog)
     on_degree = program_course_codes(program)
+    pace = degree_pace(profile, program_id)
+    capstone = capstone_plan(profile, program_id, pace)
+    thesis_completed = _thesis_count(profile)
 
     def course_row(code: str, why: str) -> dict[str, Any] | None:
-        if code in taken:
+        if code in taken and not (code == "CIS 695" and thesis_completed == 1):
             return None
         if not course_on_program(code, program_id, on_degree, catalog_by_code):
             return None
@@ -504,17 +659,20 @@ def path_sketch(
         return {
             "code": code,
             "title": cat.get("title") or code,
-            "credits": cat.get("credits_min"),
+            "credits": cat.get("credits_min") or (3 if code in {"CIS 693", "CIS 695", "CIS 467"} else None),
             "why": why,
         }
 
     suggested: list[dict[str, Any]] = []
-    for code in matrix.get("linkedCourses") or []:
-        row = course_row(code, "On your degree and advances this career")
+    for code, why in capstone.get("courses") or []:
+        row = course_row(code, why)
         if row:
             suggested.append(row)
-        if len(suggested) >= 6:
-            break
+    for code in matrix.get("linkedCourses") or []:
+        row = course_row(code, "On your degree and advances this career")
+        if row and row["code"] not in {item["code"] for item in suggested}:
+            suggested.append(row)
+    suggested = trim_to_pace(suggested, pace)
 
     # Skill-gap courses: prefer linked list already; annotate missing/weak skills
     develop = [s for s in score.get("skills") or [] if s.get("gap") in {"missing", "weak"}]
@@ -592,8 +750,12 @@ def path_sketch(
             {
                 "id": "capstone",
                 "title": "Capstone",
-                "status": "open" if "CIS 693" not in taken and "CIS 695" not in taken else "on-track",
-                "detail": "CIS 693 Master’s Project, or CIS 695 Thesis (twice).",
+                "status": "on-track" if capstone["choice"] == "done" else "open",
+                "detail": capstone["detail"],
+                "options": [
+                    {"code": code, "title": why}
+                    for code, why in capstone.get("courses") or []
+                ],
             }
         )
     elif program_id == "cs-bs" and program:
@@ -613,7 +775,19 @@ def path_sketch(
                 "id": "electives",
                 "title": "Major electives",
                 "status": "open",
-                "detail": "Choose four electives; prefer ones linked to your career target.",
+                "detail": "Choose four electives inside the four-year plan; prefer ones linked to your career target.",
+            }
+        )
+        buckets.append(
+            {
+                "id": "capstone",
+                "title": "Capstone",
+                "status": "on-track" if capstone["choice"] == "done" else "open",
+                "detail": capstone["detail"],
+                "options": [
+                    {"code": code, "title": why}
+                    for code, why in capstone.get("courses") or []
+                ],
             }
         )
 
@@ -623,7 +797,17 @@ def path_sketch(
         "buckets": buckets,
         "skillsToDevelop": develop[:8],
         "suggestedCourses": suggested,
-        "note": "Complete path sketch from program requirements + career lean. Next-semester packing (prereqs / credit cap) comes later.",
+        "capstone": {
+            "choice": capstone["choice"],
+            "detail": capstone["detail"],
+        },
+        "pace": pace,
+        "note": (
+            f"{pace['paceLabel']} "
+            f"{pace['completedSemesters']} regular semester(s) finished, "
+            f"{pace['remainingSemesters']} still inside that plan. "
+            "Suggestions stop at that pace instead of adding an extra term."
+        ),
     }
 
 
@@ -681,6 +865,15 @@ def build_career_path_payload(
     chosen_score = next((r for r in rankings if r["careerId"] == chosen), rankings[0] if rankings else None)
     if chosen and chosen_score and program_id:
         path = path_sketch(chosen, profile, programs, catalog, chosen_score)
+        gaps = path.get("skillsToDevelop") or []
+        label = chosen_score.get("label") or chosen
+        try:
+            path["projectIdeas"] = fetch_project_ideas(chosen, label, gaps)
+        except Exception:
+            path["projectIdeas"] = []
+            warnings.append(
+                "Project ideas are loaded from GitHub when the request succeeds. None were available just now."
+            )
 
     return {
         "ready": True,

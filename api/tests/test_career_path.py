@@ -5,11 +5,15 @@ import unittest
 from api.app.career_path import (
     apply_tilt_3a,
     build_career_path_payload,
+    capstone_plan,
+    degree_pace,
     gap_label,
+    path_sketch,
     score_career,
     survey_preference_scores,
     transcript_present,
 )
+import api.app.career_path as career_path_module
 
 
 CAREERS = [
@@ -81,6 +85,13 @@ CATALOG = [
 
 
 class CareerPathTests(unittest.TestCase):
+    def setUp(self):
+        self._ideas = career_path_module.fetch_project_ideas
+        career_path_module.fetch_project_ideas = lambda *args, **kwargs: []
+
+    def tearDown(self):
+        career_path_module.fetch_project_ideas = self._ideas
+
     def test_transcript_gate_requires_banner_context(self):
         self.assertFalse(transcript_present({"programId": "applied-cs-ms"}))
         self.assertTrue(transcript_present({"transcriptReadAt": "2026-10-02T00:00:00+00:00"}))
@@ -249,6 +260,66 @@ class CareerPathTests(unittest.TestCase):
         self.assertIn("CIS 353", codes)
         self.assertNotIn("CIS 660", codes)
         self.assertNotIn("CIS 635", codes)
+
+    def _ms_profile(self, terms: list[str]) -> dict:
+        return {
+            "programId": "applied-cs-ms",
+            "transcriptLevel": "Masters",
+            "courses": [
+                {"code": "CIS 660", "status": "completed", "term": term, "creditHours": 3}
+                for term in terms
+            ],
+            "skills": [],
+            "projects": [],
+            "certifications": [],
+            "badges": [],
+        }
+
+    def test_capstone_project_after_third_semester(self):
+        profile = self._ms_profile(["Fall 2024", "Winter 2025", "Fall 2025"])
+        pace = degree_pace(profile, "applied-cs-ms")
+        self.assertEqual(pace["completedSemesters"], 3)
+        self.assertEqual(pace["remainingSemesters"], 1)
+        plan = capstone_plan(profile, "applied-cs-ms", pace)
+        self.assertEqual(plan["choice"], "project")
+        self.assertEqual(plan["courses"][0][0], "CIS 693")
+
+    def test_capstone_thesis_when_starting_third_semester(self):
+        profile = self._ms_profile(["Fall 2024", "Winter 2025"])
+        pace = degree_pace(profile, "applied-cs-ms")
+        self.assertEqual(pace["completedSemesters"], 2)
+        plan = capstone_plan(profile, "applied-cs-ms", pace)
+        self.assertEqual(plan["choice"], "thesis")
+        self.assertEqual(plan["courses"][0][0], "CIS 695")
+
+    def test_capstone_not_early_and_not_past_two_years(self):
+        early = self._ms_profile(["Fall 2025"])
+        pace = degree_pace(early, "applied-cs-ms")
+        self.assertEqual(capstone_plan(early, "applied-cs-ms", pace)["choice"], "later")
+        tight = self._ms_profile(["Fall 2024", "Winter 2025"])
+        tight["remainingCredits"] = 3
+        pace = degree_pace(tight, "applied-cs-ms")
+        plan = capstone_plan(tight, "applied-cs-ms", pace)
+        self.assertEqual(plan["choice"], "project")
+
+    def test_path_puts_project_on_last_semester_list(self):
+        program = {
+            "id": "applied-cs-ms",
+            "courses": [
+                {"code": "CIS 660", "title": "Data Engineering", "section": "core-data-engineering"},
+                {"code": "CIS 693", "title": "Master's Project", "section": "capstone"},
+                {"code": "CIS 695", "title": "Master's Thesis", "section": "capstone"},
+            ],
+            "badges": [],
+            "rules": {},
+        }
+        profile = self._ms_profile(["Fall 2024", "Winter 2025", "Fall 2025"])
+        score = score_career("data-engineer", profile, CATALOG)
+        sketch = path_sketch("data-engineer", profile, [program], CATALOG, score)
+        codes = [row["code"] for row in sketch["suggestedCourses"]]
+        self.assertEqual(codes[0], "CIS 693")
+        self.assertNotIn("CIS 695", codes)
+        self.assertLessEqual(sum(row["credits"] or 3 for row in sketch["suggestedCourses"]), 9)
 
 
 if __name__ == "__main__":
