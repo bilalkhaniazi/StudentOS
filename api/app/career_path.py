@@ -440,6 +440,43 @@ def apply_tilt_3a(ranked: list[dict[str, Any]], answers: dict[str, Any] | None) 
     return tipped
 
 
+def program_course_codes(program: dict[str, Any] | None) -> set[str]:
+    """Every course code that counts toward this degree (cores, electives, badges)."""
+    if not program:
+        return set()
+    codes: set[str] = set()
+    for row in program.get("courses") or []:
+        if row.get("code"):
+            codes.add(row["code"])
+    for badge in program.get("badges") or []:
+        for row in badge.get("courses") or []:
+            if isinstance(row, dict) and row.get("code"):
+                codes.add(row["code"])
+        for slot in badge.get("slots") or []:
+            for row in slot.get("courses") or []:
+                if isinstance(row, dict) and row.get("code"):
+                    codes.add(row["code"])
+    return codes
+
+
+def course_on_program(
+    code: str,
+    program_id: str,
+    program_codes: set[str],
+    catalog_by_code: dict[str, dict[str, Any]],
+) -> bool:
+    """Suggestions stay inside the student's degree, not the other program's catalog."""
+    if program_codes:
+        return code in program_codes
+    cat = catalog_by_code.get(code) or {}
+    level = (cat.get("level") or "").lower()
+    if program_id == "applied-cs-ms":
+        return level == "graduate"
+    if program_id == "cs-bs":
+        return level == "undergraduate"
+    return False
+
+
 def path_sketch(
     career_id: str,
     profile: dict[str, Any],
@@ -456,9 +493,12 @@ def path_sketch(
         if c.get("status") in {"completed", "in_progress"} and c.get("code")
     }
     catalog_by_code = _course_index(catalog)
+    on_degree = program_course_codes(program)
 
     def course_row(code: str, why: str) -> dict[str, Any] | None:
         if code in taken:
+            return None
+        if not course_on_program(code, program_id, on_degree, catalog_by_code):
             return None
         cat = catalog_by_code.get(code) or {"code": code, "title": code}
         return {
@@ -470,7 +510,7 @@ def path_sketch(
 
     suggested: list[dict[str, Any]] = []
     for code in matrix.get("linkedCourses") or []:
-        row = course_row(code, "Advances this career’s linked catalog courses")
+        row = course_row(code, "On your degree and advances this career")
         if row:
             suggested.append(row)
         if len(suggested) >= 6:

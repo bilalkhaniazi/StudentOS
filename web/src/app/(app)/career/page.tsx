@@ -649,7 +649,7 @@ export default function CareerPage() {
                   <CardHeader>
                     <CardTitle>Suggested courses for this lean</CardTitle>
                     <CardDescription>
-                      Catalog courses still open that advance the career-linked list.
+                      Courses still open on your degree that also advance this career.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>

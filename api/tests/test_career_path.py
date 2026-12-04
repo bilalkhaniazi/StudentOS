@@ -211,6 +211,44 @@ class CareerPathTests(unittest.TestCase):
         self.assertEqual(payload["path"]["programId"], "applied-cs-ms")
         self.assertTrue(payload["path"]["buckets"])
         self.assertTrue(payload["path"]["suggestedCourses"])
+        codes = {row["code"] for row in payload["path"]["suggestedCourses"]}
+        self.assertIn("CIS 660", codes)
+        self.assertNotIn("CIS 353", codes)
+        self.assertNotIn("CIS 335", codes)
+
+    def test_undergrad_suggestions_stay_on_bs(self):
+        bs = {
+            "id": "cs-bs",
+            "title": "Computer Science, B.S.",
+            "courses": [
+                {"code": "CIS 353", "title": "Database", "section": "required"},
+                {"code": "CIS 335", "title": "Data Mining", "section": "elective"},
+                {"code": "CIS 452", "title": "Operating Systems", "section": "required"},
+            ],
+            "badges": [],
+            "rules": {},
+        }
+        profile = {
+            "syntheticId": "ug",
+            "displayName": "Undergrad",
+            "transcriptReadAt": "2026-10-02T00:00:00+00:00",
+            "transcriptLevel": "Undergraduate",
+            "programId": "cs-bs",
+            "degreeLine": "Bachelor of Science",
+            "courses": [],
+            "skills": [],
+            "projects": [],
+            "experiences": [],
+            "certifications": [],
+            "badges": [],
+            "targetCareer": "data-engineer",
+        }
+        payload = build_career_path_payload(profile, CAREERS, [bs], CATALOG)
+        codes = {row["code"] for row in payload["path"]["suggestedCourses"]}
+        self.assertTrue(codes)
+        self.assertIn("CIS 353", codes)
+        self.assertNotIn("CIS 660", codes)
+        self.assertNotIn("CIS 635", codes)
 
 
 if __name__ == "__main__":
